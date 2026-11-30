@@ -1,0 +1,42 @@
+name: Build Quran APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+
+      - name: Extract source
+        run: unzip -q quran_studio_apk_build.zip -d source
+
+      - name: Prepare Android
+        run: python3 source/tools/bootstrap_android.py "$RUNNER_TEMP/quran_app" --skip-analyze
+
+      - name: Build APK
+        working-directory: ${{ runner.temp }}/quran_app
+        run: flutter build apk --debug
+
+      - name: Prepare download
+        run: cp "$RUNNER_TEMP/quran_app/build/app/outputs/flutter-apk/app-debug.apk" Quran-Studio.apk
+
+      - name: Publish APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "v0.2-${GITHUB_RUN_ID}" Quran-Studio.apk --title "Quran Studio APK Test" --prerelease
